@@ -1,0 +1,126 @@
+name: rss_lead_gen
+groups:
+  - rss
+  - template
+description: Discover communities from RSS and generate a multi-action marketing plan
+default_node_env: default
+context_schema:
+  strategy_path:
+    type: string
+    required: false
+    description: >
+      Path to a lead-gen strategy YAML. When set, inline fields below
+      are ignored (the file wins). Use this for full strategies with many feeds.
+    placeholder: path/to/strategy.yaml
+
+  sources:
+    type: array
+    required: false
+    description: >
+      RSS/Atom feeds to scan for communities and threads. One entry per line: a bare
+      feed URL, or JSON with name, url, and optional max_items. Required unless
+      strategy_path is set.
+    placeholder: |
+      {"name": "r/startups (new)", "url": "https://www.reddit.com/r/startups/new/.rss", "max_items": 25}
+      {"name": "HN AI agents", "url": "https://hnrss.org/newest?q=ai+agent", "max_items": 10}
+
+  product:
+    type: object
+    required: false
+    description: >
+      Product you are promoting. Required for inline runs (without strategy_path).
+      Include name, description, website, and key_features so the LLM can draft
+      on-brand replies.
+    placeholder: |
+      {
+        "name": "Northwind Analytics",
+        "description": "One platform to launch, operate, and grow a business with AI agents.",
+        "website": "https://example.com",
+        "key_features": [
+          "AI website builder from a plain-English description",
+          "Built-in CRM and marketing automation",
+          "Legal formation and compliance templates"
+        ]
+      }
+
+  target_personas:
+    type: array
+    required: false
+    description: >
+      Audience segments to match in RSS threads. JSON array of objects with id (1-based),
+      name, and description. Required for inline lead-gen runs.
+    placeholder: |
+      [
+        {"id": 1, "name": "First-Time Founders", "description": "Non-technical entrepreneurs asking how to start a business"},
+        {"id": 2, "name": "Side Project Builders", "description": "Makers who want to skip boilerplate and ship faster"}
+      ]
+
+  focus:
+    type: string
+    required: false
+    description: >
+      Optional guidance for the LLM: which threads to prioritize, tone, and subreddits
+      or communities to exclude (e.g. legal-advice subs).
+    placeholder: |
+      Find threads where founders ask how to start a business or complain about tool overload.
+      Exclude r/legaladvice, r/personalfinance, and similar high-risk communities.
+
+  max_communities:
+    type: integer
+    required: false
+    description: Cap on distinct communities included in the output plan.
+    placeholder: "40"
+
+  max_actions_per_community:
+    type: integer
+    required: false
+    description: Maximum planned actions (e.g. comment_reply) per community.
+    placeholder: "5"
+
+  output_basename:
+    type: string
+    required: false
+    description: Basename for YAML and Markdown artifacts under bronze/marketing/rss_lead_gen/ (no extension).
+    placeholder: example-lead-gen
+
+  ai:
+    type: object
+    required: false
+    description: >
+      LLM settings override. Uses LLM_ROUTER_* from the selected node environment
+      when omitted. model_id, temperature, and max_output_tokens are common keys.
+    placeholder: |
+      {
+        "model_id": "gemini-2.5-flash",
+        "temperature": 0.4,
+        "max_output_tokens": 32000
+      }
+
+nodes:
+  - id: collect_feeds
+    type: rss.feed_collect
+  - id: analyze_leads
+    type: marketing.lead_gen_analyze
+    materialize: true
+  - id: write_yaml
+    type: sink.marketing_yaml
+    params:
+      prefix: bronze/marketing/rss_lead_gen
+  - id: write_markdown
+    type: marketing.markdown_report
+    params:
+      prefix: bronze/marketing/rss_lead_gen
+
+edges:
+  - from: collect_feeds
+    to: analyze_leads
+    output_key: rss_items
+    input_key: rss_items
+  - from: analyze_leads
+    to: write_yaml
+    output_key: output
+    input_key: output
+  - from: analyze_leads
+    to: write_markdown
+    output_key: output
+    input_key: output

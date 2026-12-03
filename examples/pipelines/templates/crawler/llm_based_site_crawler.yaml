@@ -1,0 +1,28 @@
+name: llm_based_site_crawler
+groups:
+  - crawler
+  - template
+description: Guided LLM site crawl from seed URLs
+default_node_env: default
+context_schema:
+  crawl_edges: { type: array, required: true }
+  extraction_spec_path: { type: string, required: true }
+  max_depth: { type: integer, required: false }
+  max_pages: { type: integer, required: false }
+  same_domain_only: { type: boolean, required: false }
+
+nodes:
+  - id: guided_crawl
+    type: crawler.guided_extract
+    params:
+      extraction_spec_path: "{{ ctx.extraction_spec_path }}"
+    materialize: true
+
+  - id: persist_bundle
+    type: sink.crawl_bundle
+    params:
+      prefix: "bronze/crawl/llm_based_site_crawler"
+
+edges:
+  - from: guided_crawl
+    to: persist_bundle

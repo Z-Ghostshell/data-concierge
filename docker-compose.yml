@@ -1,0 +1,87 @@
+name: data-concierge
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: data_concierge
+    ports:
+      - "5436:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d data_concierge"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  db-migrate:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/data_concierge
+    command: ["database", "upgrade"]
+    restart: "no"
+
+  api:
+    build: .
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - "8030:8030"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/data_concierge
+      SIGNAL_STORE_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/data_concierge
+      WORKER_STATE_REDIS_URL: redis://redis:6379/0
+      PIPELINES_CONFIG_DIR: /app/examples/pipelines
+      AUTO_LOAD_PIPELINES: "true"
+      WORKER_KUBE_CONFIG_ASSETS_MOUNT_PATH: /app/examples/config
+    volumes:
+      - ./examples:/app/examples:ro
+
+  scheduler:
+    build: .
+    depends_on:
+      api:
+        condition: service_started
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/data_concierge
+      SIGNAL_STORE_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/data_concierge
+      WORKER_STATE_REDIS_URL: redis://redis:6379/0
+      PIPELINES_CONFIG_DIR: /app/examples/pipelines
+      AUTO_LOAD_PIPELINES: "false"
+    command: ["scheduler", "start", "--interval", "60"]
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "3041:80"
+
+volumes:
+  postgres-data:

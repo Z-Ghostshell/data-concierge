@@ -1,0 +1,63 @@
+name: air_arrival_ingest
+groups:
+  - aviation
+  - template
+description: >-
+  Fetch OpenSky airport arrivals for one or more ICAO airports and ingest
+  per-flight records to the air_arrival signal store
+default_node_env: default
+context_schema:
+  geo_cell: { type: string, required: true }
+  airport_icaos: { type: string, required: true }
+  flight_date: { type: string, required: false }
+  timezone: { type: string, required: false }
+
+nodes:
+  - id: fetch_arrivals
+    type: opensky.arrivals
+    params:
+      geo_cell: "{{ ctx.geo_cell }}"
+      airport_icaos: "{{ ctx.airport_icaos }}"
+      flight_date: "{{ ctx.flight_date }}"
+      timezone: "{{ ctx.timezone }}"
+    materialize: true
+
+  - id: normalize_arrivals
+    type: transform.air_arrival_normalize
+    params:
+      geo_cell: "{{ ctx.geo_cell }}"
+      timezone: "{{ ctx.timezone }}"
+    materialize: true
+
+  - id: store_bronze
+    type: sink.gcs_write
+    params:
+      prefix: "bronze/opensky/{{ ctx.geo_cell }}"
+
+  - id: store_signal_arrivals
+    type: sink.signal_upsert
+    params:
+      signal_entity: air_arrival
+      key_field: source_id
+      key_prefix: "{{ ctx.geo_cell }}:opensky:"
+
+edges:
+  - from: fetch_arrivals
+    to: normalize_arrivals
+    output_key: flights
+  - from: fetch_arrivals
+    to: normalize_arrivals
+    input_key: timezone
+    output_key: timezone
+  - from: normalize_arrivals
+    to: store_bronze
+    output_key: records
+  - from: normalize_arrivals
+    to: store_signal_arrivals
+    output_key: records
+
+signal_entity_injections:
+  - slug: air_arrival
+    display_name: Airport flight arrivals (OpenSky)
+    entity_type: document
+    schema_module: air_arrival

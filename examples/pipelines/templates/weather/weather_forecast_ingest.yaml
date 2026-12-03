@@ -1,0 +1,66 @@
+name: weather_forecast_ingest
+groups:
+  - weather
+  - template
+description: >-
+  Fetch Open-Meteo daily forecast for a geo_cell center (H3 or market cell) and
+  ingest up to 14 days to the weather signal store
+default_node_env: default
+context_schema:
+  geo_cell: { type: string, required: true }
+  center_lat: { type: number, required: true }
+  center_lon: { type: number, required: true }
+  forecast_days: { type: number, required: false }
+  timezone: { type: string, required: false }
+
+nodes:
+  - id: fetch_forecast
+    type: openmeteo.forecast
+    params:
+      geo_cell: "{{ ctx.geo_cell }}"
+      center_lat: "{{ ctx.center_lat }}"
+      center_lon: "{{ ctx.center_lon }}"
+      forecast_days: "{{ ctx.forecast_days }}"
+      timezone: "{{ ctx.timezone }}"
+    materialize: true
+
+  - id: normalize_forecast
+    type: transform.weather_forecast_normalize
+    params:
+      geo_cell: "{{ ctx.geo_cell }}"
+      center_lat: "{{ ctx.center_lat }}"
+      center_lon: "{{ ctx.center_lon }}"
+    materialize: true
+
+  - id: store_bronze
+    type: sink.gcs_write
+    params:
+      prefix: "bronze/openmeteo/{{ ctx.geo_cell }}"
+
+  - id: store_signal_weather
+    type: sink.signal_upsert
+    params:
+      signal_entity: weather
+      key_field: source_id
+      key_prefix: "{{ ctx.geo_cell }}:openmeteo:"
+
+edges:
+  - from: fetch_forecast
+    to: normalize_forecast
+    output_key: daily
+  - from: fetch_forecast
+    to: normalize_forecast
+    input_key: timezone
+    output_key: timezone
+  - from: normalize_forecast
+    to: store_bronze
+    output_key: records
+  - from: normalize_forecast
+    to: store_signal_weather
+    output_key: records
+
+signal_entity_injections:
+  - slug: weather
+    display_name: Weather forecast (daily)
+    entity_type: document
+    schema_module: weather_forecast

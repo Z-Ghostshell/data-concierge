@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Test Feed</title>
+    <item>
+      <title>First Post</title>
+      <link>https://example.com/1</link>
+      <pubDate>Mon, 01 Jun 2026 12:00:00 GMT</pubDate>
+      <description>Summary one</description>
+    </item>
+    <item>
+      <title>Second Post</title>
+      <link>https://example.com/2</link>
+      <pubDate>Mon, 01 Jun 2026 13:00:00 GMT</pubDate>
+      <description>Summary two</description>
+    </item>
+  </channel>
+</rss>

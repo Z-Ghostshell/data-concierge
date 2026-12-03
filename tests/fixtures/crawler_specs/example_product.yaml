@@ -1,0 +1,15 @@
+goal: "Extract product name, price, SKU, and hero image for each product detail page"
+entity_type: product
+fields:
+  - name: title
+    type: string
+    required: true
+    hint: "Product title or headline"
+  - name: price
+    type: number
+    hint: "Numeric price without currency symbol if possible"
+  - name: sku
+    type: string
+  - name: image_url
+    type: url
+    hint: "Main product image URL"

@@ -1,0 +1,67 @@
+name: signal_json_analyze
+groups:
+  - signal
+  - template
+description: >-
+  Sample signal entity JSON payloads, infer or reuse a JSONPath feature extraction
+  plan, and compute feature statistics into the feature stack
+default_node_env: default
+context_schema:
+  signal_slug: { type: string, required: true }
+  sample_size: { type: number, required: false }
+  key_prefix: { type: string, required: false }
+  regenerate_plan: { type: boolean, required: false }
+  plan_prompt_suffix: { type: string, required: false }
+
+nodes:
+  - id: sample_signals
+    type: source.signal_sample
+    params:
+      signal_slug: "{{ ctx.signal_slug }}"
+      sample_size: "{{ ctx.sample_size }}"
+      key_prefix: "{{ ctx.key_prefix }}"
+
+  - id: analyze_json_features
+    type: analyzer.json_feature
+    params:
+      regenerate_plan: "{{ ctx.regenerate_plan }}"
+      plan_prompt_suffix: "{{ ctx.plan_prompt_suffix }}"
+
+  - id: store_feature_stack
+    type: sink.feature_stack
+
+edges:
+  - from: sample_signals
+    to: analyze_json_features
+    output_key: payloads
+    input_key: payloads
+  - from: sample_signals
+    to: analyze_json_features
+    output_key: signal_slug
+  - from: sample_signals
+    to: analyze_json_features
+    output_key: signal_entity_id
+  - from: sample_signals
+    to: analyze_json_features
+    output_key: payload_schema
+  - from: sample_signals
+    to: analyze_json_features
+    output_key: key_prefix
+  - from: sample_signals
+    to: analyze_json_features
+    output_key: sample_size
+  - from: analyze_json_features
+    to: store_feature_stack
+    output_key: statistics
+  - from: analyze_json_features
+    to: store_feature_stack
+    output_key: signal_entity_id
+  - from: analyze_json_features
+    to: store_feature_stack
+    output_key: signal_slug
+  - from: analyze_json_features
+    to: store_feature_stack
+    output_key: sample_size
+  - from: sample_signals
+    to: store_feature_stack
+    output_key: key_prefix

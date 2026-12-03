@@ -1,0 +1,96 @@
+name: rss_content_analysis
+groups:
+  - rss
+  - template
+description: Score RSS items against a goal; optional per-item reply drafts
+default_node_env: default
+context_schema:
+  strategy_path:
+    type: string
+    required: false
+    description: >
+      Path to an rss-analysis strategy YAML. When set, inline fields below
+      are ignored (the file wins).
+    placeholder: path/to/strategy.yaml
+
+  sources:
+    type: array
+    required: false
+    description: >
+      RSS/Atom feeds to collect and score. One entry per line: a bare feed URL, or JSON
+      with name, url, and optional max_items. Required unless strategy_path is set.
+    placeholder: |
+      {"name": "HN AI agents", "url": "https://hnrss.org/newest?q=ai+agent", "max_items": 8}
+      {"name": "r/LangChain", "url": "https://www.reddit.com/r/LangChain/new/.rss", "max_items": 8}
+
+  prompt_instruction:
+    type: string
+    required: false
+    description: >
+      Natural-language goal for the LLM: what to look for in RSS items and how to
+      summarize findings. Required for inline runs (without strategy_path).
+    placeholder: |
+      Find posts from developers building AI agent products. Summarize the top 10 pain
+      points they express, with citations to specific RSS items.
+
+  action:
+    type: string
+    required: false
+    description: >
+      Optional per-item action to draft when an RSS item is relevant (e.g. comment_reply).
+      Leave empty to score and summarize only.
+    placeholder: comment_reply
+
+  target_relevant_items:
+    type: integer
+    required: false
+    description: Stop analysis after finding this many relevant items (optional budget cap).
+    placeholder: "10"
+
+  output_basename:
+    type: string
+    required: false
+    description: Basename for YAML and Markdown artifacts under bronze/marketing/rss_content_analysis/ (no extension).
+    placeholder: agent-pain-points
+
+  ai:
+    type: object
+    required: false
+    description: >
+      LLM settings override. Uses LLM_ROUTER_* from the selected node environment
+      when omitted. model_id, temperature, and max_output_tokens are common keys.
+    placeholder: |
+      {
+        "model_id": "gemini-2.5-flash",
+        "temperature": 0.3,
+        "max_output_tokens": 32000
+      }
+
+nodes:
+  - id: collect_feeds
+    type: rss.feed_collect
+  - id: analyze_feeds
+    type: marketing.rss_analyze
+    materialize: true
+  - id: write_yaml
+    type: sink.marketing_yaml
+    params:
+      prefix: bronze/marketing/rss_content_analysis
+  - id: write_markdown
+    type: marketing.markdown_report
+    params:
+      prefix: bronze/marketing/rss_content_analysis
+
+edges:
+  - from: collect_feeds
+    to: analyze_feeds
+    output_key: rss_items
+    input_key: rss_items
+  - from: analyze_feeds
+    to: write_yaml
+    output_key: output
+    input_key: output
+  - from: analyze_feeds
+    to: write_markdown
+    output_key: output
+    input_key: output

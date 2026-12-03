@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//data-concierge//test//EN
+BEGIN:VEVENT
+UID:single-event-001@example.com
+DTSTAMP:20260101T120000Z
+DTSTART;VALUE=DATE:20260715
+DTEND;VALUE=DATE:20260716
+SUMMARY:Summer Festival
+LOCATION:Central Park\\nNew York\\nNY
+DESCRIPTION:Annual summer celebration
+STATUS:CONFIRMED
+URL:https://example.com/events/summer-festival
+END:VEVENT
+END:VCALENDAR

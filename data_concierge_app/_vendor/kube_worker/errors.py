@@ -1,0 +1,2 @@
+class KubeJobError(Exception):
+    pass

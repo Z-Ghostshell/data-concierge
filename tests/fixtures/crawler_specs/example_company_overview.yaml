@@ -1,0 +1,8 @@
+goal: "Produce a company overview: mission, services, portfolio stats, leadership sections, recent news, and contact information"
+entity_type: company_overview
+fields:
+  - name: name
+    type: string
+    required: true
+  - name: summary
+    type: string
